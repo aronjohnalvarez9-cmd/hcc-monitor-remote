@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("hcc", {
+  getMasterAuthStatus: (apiUrl) => ipcRenderer.invoke("auth:status", apiUrl),
+  signInMaster: (apiUrl) => ipcRenderer.invoke("auth:sign-in", apiUrl),
+  signOutMaster: () => ipcRenderer.invoke("auth:sign-out"),
   startMaster: (options) => ipcRenderer.invoke("master:start", options),
   stopMaster: () => ipcRenderer.invoke("master:stop"),
   sendToDevice: (deviceId, payload) =>

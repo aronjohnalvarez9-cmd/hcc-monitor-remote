@@ -50,6 +50,24 @@ button { cursor: pointer; }
 .profile-avatar { width:32px;height:32px;font-size:10px; }
 .profile-name { flex:1; }
 .profile>svg { color:#9ba6b7; }
+.profile-signout { width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#8995a8;display:grid;place-items:center; }
+.profile-signout:hover { background:#f4f6fa;color:#4e5b72; }
+
+.auth-page { min-height:100vh;display:grid;place-items:center;padding:35px;background:radial-gradient(ellipse at 50% 20%,#e9efff 0,transparent 55%),#f5f7fb; }
+.auth-card { width:min(440px,100%);background:#fff;border:1px solid #e8edf4;border-radius:16px;padding:32px;box-shadow:0 18px 55px #20335814; }
+.auth-brand { padding:0 0 29px;margin:0 0 25px;border-bottom:1px solid #eef1f6; }
+.auth-icon { width:48px;height:48px;border-radius:14px;background:#edf2ff;color:#4d6be2;display:grid;place-items:center;margin-bottom:20px; }
+.auth-card h1 { font-size:22px;margin-bottom:9px; }
+.auth-description { color:#7f8b9e;font-size:12px;line-height:1.6;margin:0 0 21px; }
+.auth-field { display:flex;flex-direction:column;gap:7px;color:#66738a;font-size:10px;font-weight:700;margin-bottom:12px; }
+.auth-field input { width:100%;height:40px;border:1px solid #e1e7f0;border-radius:7px;padding:0 11px;outline:none;color:#40506a;font-size:11px; }
+.auth-field input:focus { border-color:#879cf0;box-shadow:0 0 0 2px #e9edff; }
+.auth-error { display:flex;align-items:flex-start;gap:7px;padding:10px 11px;background:#fff2f1;border:1px solid #f5d1cd;color:#ad4b43;border-radius:7px;font-size:10px;line-height:1.5;margin:10px 0; }
+.auth-error svg { flex:none;margin-top:1px; }
+.auth-submit { width:100%;height:40px;font-size:11px;margin-top:7px; }
+.auth-slave-link { width:100%;border:0;background:transparent;color:#536bd0;padding:13px 0 4px;font-size:10px;font-weight:600; }
+.auth-slave-link:hover { color:#344fbf;text-decoration:underline; }
+.auth-privacy { color:#9aa5b5;font-size:9px;text-align:center;margin:15px 0 0; }
 
 .main-area { flex:1;min-width:0; }
 .topbar { height:70px;background:#fff;border-bottom:1px solid #e9edf3;display:flex;align-items:center;justify-content:space-between;padding:0 44px; }

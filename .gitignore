@@ -2,5 +2,7 @@ node_modules/
 dist/
 release/
 .env
+auth-worker/.dev.vars
+.wrangler/
 .DS_Store
 npm-debug.log*

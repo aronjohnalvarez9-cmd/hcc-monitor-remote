@@ -14,9 +14,9 @@ import {
   Laptop,
   LayoutDashboard,
   Link2,
+  LogOut,
   LockKeyhole,
   Monitor,
-  MoreHorizontal,
   Network,
   Plus,
   Power,
@@ -32,6 +32,7 @@ import {
 
 const STORAGE_KEY = "hcc-remote-device";
 const PAIRING_KEY = "hcc-remote-pairing";
+const AUTH_URL_KEY = "hcc-remote-auth-url";
 const defaultDeviceId = () =>
   "pc-" + crypto.randomUUID().replace(/-/g, "").slice(0, 18);
 
@@ -58,6 +59,14 @@ function App() {
   const [autoConnect, setAutoConnect] = useState(saved.autoConnect ?? true);
   const [agentStatus, setAgentStatus] = useState("disconnected");
   const [error, setError] = useState("");
+  const [authApiUrl, setAuthApiUrl] = useState(
+    localStorage.getItem(AUTH_URL_KEY) || import.meta.env.VITE_AUTH_API_URL || "",
+  );
+  const [authApiUrlDraft, setAuthApiUrlDraft] = useState(authApiUrl);
+  const [authStatus, setAuthStatus] = useState("checking");
+  const [masterAccount, setMasterAccount] = useState(null);
+  const [authError, setAuthError] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
   const [copied, setCopied] = useState(false);
   const [pendingSession, setPendingSession] = useState(null);
   const [captureSources, setCaptureSources] = useState([]);
@@ -108,13 +117,50 @@ function App() {
         closeViewer();
       }
     });
-    const unsubscribeError = window.hcc.onMasterError((message) => setError(message));
+    const unsubscribeError = window.hcc.onMasterError((message) => {
+      setError(message);
+      if (message.startsWith("Master sign-in expired")) {
+        setMasterAccount(null);
+        setAuthStatus("signed-out");
+        setAuthError(message);
+        setMasterOnline(false);
+      }
+    });
     return () => {
       unsubscribeFleet();
       unsubscribeMaster();
       unsubscribeError();
     };
   }, []);
+
+  useEffect(() => {
+    if (mode !== "master") {
+      setAuthStatus("not-required");
+      return undefined;
+    }
+    let cancelled = false;
+    setAuthStatus("checking");
+    setAuthError("");
+    window.hcc.getMasterAuthStatus(authApiUrl).then((result) => {
+      if (cancelled) return;
+      if (result.authenticated) {
+        setMasterAccount({ email: result.email });
+        setAuthStatus("authenticated");
+        return;
+      }
+      setMasterAccount(null);
+      setAuthStatus("signed-out");
+      setAuthError(result.error || "");
+    }).catch((authStatusError) => {
+      if (cancelled) return;
+      setMasterAccount(null);
+      setAuthStatus("signed-out");
+      setAuthError(authStatusError.message);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, authApiUrl]);
 
   useEffect(() => {
     if (mode === "slave" && autoConnect && masterAddress && joinCode) {
@@ -146,6 +192,11 @@ function App() {
     const result = await window.hcc.startMaster({ pairingCode: code });
     if (!result.ok) {
       setError(result.error);
+      if (result.error.startsWith("Sign in with the authorized teacher Google account")) {
+        setMasterAccount(null);
+        setAuthStatus("signed-out");
+        setAuthError(result.error);
+      }
       return;
     }
     setMasterOnline(true);
@@ -155,6 +206,35 @@ function App() {
   async function stopMaster() {
     await window.hcc.stopMaster();
     setMasterOnline(false);
+  }
+
+  async function signInTeacher() {
+    setSigningIn(true);
+    setAuthError("");
+    try {
+      const result = await window.hcc.signInMaster(authApiUrlDraft.trim());
+      const normalizedUrl = new URL(authApiUrlDraft.trim()).origin;
+      localStorage.setItem(AUTH_URL_KEY, normalizedUrl);
+      setAuthApiUrl(normalizedUrl);
+      setMasterAccount({ email: result.email });
+      setAuthStatus("authenticated");
+    } catch (signInError) {
+      setAuthError(signInError.message);
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  async function signOutTeacher() {
+    try {
+      const result = await window.hcc.signOutMaster();
+      setMasterAccount(null);
+      setAuthStatus("signed-out");
+      setMasterOnline(false);
+      if (!result.ok) setAuthError(result.error);
+    } catch (signOutError) {
+      setAuthError(signOutError.message);
+    }
   }
 
   function connectAgent() {
@@ -432,6 +512,42 @@ function App() {
   const filteredFleet = fleet.filter((device) =>
     device.name.toLowerCase().includes(search.toLowerCase()),
   );
+  const accountName = mode === "master"
+    ? masterAccount?.email?.split("@")[0] || "Teacher"
+    : deviceName || "Lab PC";
+  const accountInitials = accountName.slice(0, 2).toUpperCase();
+
+  if (mode === "master" && authStatus !== "authenticated") {
+    return (
+      <main className="auth-page">
+        <section className="auth-card">
+          <div className="brand auth-brand">
+            <div className="brand-mark"><Network size={20} strokeWidth={2.2} /></div>
+            <div><strong>HCC Remote</strong><span>MASTER ACCOUNT</span></div>
+          </div>
+          <div className="auth-icon"><ShieldCheck size={24} /></div>
+          <div className="eyebrow">TEACHER SIGN-IN</div>
+          <h1>{authStatus === "checking" ? "Checking Master access" : "Sign in to HCC Remote"}</h1>
+          <p className="auth-description">Use the authorized teacher Google account to manage this lab. The Master account can be bound to only one PC.</p>
+          <label className="auth-field">Authentication service address
+            <input
+              type="url"
+              value={authApiUrlDraft}
+              onChange={(event) => setAuthApiUrlDraft(event.target.value)}
+              placeholder="https://your-worker.workers.dev"
+              autoComplete="url"
+            />
+          </label>
+          {authError && <div className="auth-error" role="alert"><Shield size={15} />{authError}</div>}
+          <button className="button primary auth-submit" onClick={signInTeacher} disabled={signingIn || authStatus === "checking" || !authApiUrlDraft.trim()}>
+            <ShieldCheck size={16} />{signingIn ? "Waiting for Google sign-in…" : "Continue with Google"}
+          </button>
+          <button className="auth-slave-link" onClick={() => setMode("slave")}>Set up this PC as a lab computer instead</button>
+          <p className="auth-privacy">HCC Remote never asks for or stores your Gmail password.</p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -459,9 +575,9 @@ function App() {
           </div>
           <button className="nav-item"><Settings size={18} />Settings</button>
           <div className="profile">
-            <div className="profile-avatar">HA</div>
-            <div className="profile-name"><strong>HCC Admin</strong><span>Master account</span></div>
-            <MoreHorizontal size={18} />
+            <div className="profile-avatar">{accountInitials}</div>
+            <div className="profile-name"><strong>{accountName}</strong><span>{mode === "master" ? "Master account" : "Lab computer"}</span></div>
+            {mode === "master" && masterAccount && <button className="profile-signout" onClick={signOutTeacher} title="Sign out" aria-label="Sign out"><LogOut size={15} /></button>}
           </div>
         </div>
       </aside>
@@ -476,7 +592,7 @@ function App() {
             </div>
             <button className="icon-button" aria-label="Help"><CircleHelp size={18} /></button>
             <button className="icon-button" aria-label="Notifications"><Bell size={18} /><i /></button>
-            <div className="topbar-avatar">HA</div>
+            <div className="topbar-avatar">{accountInitials}</div>
           </div>
         </header>
 
@@ -484,7 +600,7 @@ function App() {
           <div className="page-heading">
             <div>
               <div className="eyebrow"><span className="eyebrow-dot" /> CAMPUS NETWORK</div>
-              <h1>Good morning, HCC Admin <span className="wave">✦</span></h1>
+              <h1>Good morning, {accountName} <span className="wave">✦</span></h1>
               <p>Here’s what’s happening across your computer lab today.</p>
             </div>
             <div className="heading-actions">
