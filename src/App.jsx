@@ -8,7 +8,6 @@ import {
   Clock3,
   Computer,
   Copy,
-  Ellipsis,
   Eye,
   Gauge,
   Laptop,
@@ -58,6 +57,8 @@ function App() {
   const [joinCode, setJoinCode] = useState(saved.pairingCode || "");
   const [autoConnect, setAutoConnect] = useState(saved.autoConnect ?? true);
   const [agentStatus, setAgentStatus] = useState("disconnected");
+  const [launchAtLogin, setLaunchAtLogin] = useState(false);
+  const [launchAtLoginSupported, setLaunchAtLoginSupported] = useState(false);
   const [error, setError] = useState("");
   const [authApiUrl, setAuthApiUrl] = useState(
     localStorage.getItem(AUTH_URL_KEY) || import.meta.env.VITE_AUTH_API_URL || "",
@@ -104,6 +105,15 @@ function App() {
       }),
     );
   }, [deviceName, masterAddress, joinCode, autoConnect, mode]);
+
+  useEffect(() => {
+    window.hcc.getLaunchAtLogin()
+      .then(({ supported, enabled }) => {
+        setLaunchAtLoginSupported(supported);
+        setLaunchAtLogin(enabled);
+      })
+      .catch((launchError) => setError(`Could not check launch settings: ${launchError.message}`));
+  }, []);
 
   useEffect(() => {
     const unsubscribeFleet = window.hcc.onFleetUpdate((devices) =>
@@ -508,6 +518,18 @@ function App() {
     setTimeout(() => setCopied(false), 1500);
   }
 
+  async function updateLaunchAtLogin(enabled) {
+    setLaunchAtLogin(enabled);
+    try {
+      const result = await window.hcc.setLaunchAtLogin(enabled);
+      if (!result.ok) throw new Error(result.error);
+      setLaunchAtLogin(result.enabled);
+    } catch (launchError) {
+      setLaunchAtLogin(!enabled);
+      setError(`Could not update launch settings: ${launchError.message}`);
+    }
+  }
+
   const onlineDevices = fleet.filter((device) => device.connected);
   const filteredFleet = fleet.filter((device) =>
     device.name.toLowerCase().includes(search.toLowerCase()),
@@ -654,6 +676,7 @@ function App() {
                 <label>Master address<input value={masterAddress} onChange={(e) => setMasterAddress(e.target.value)} placeholder="192.168.1.10:47821" /></label>
                 <label>Pairing code<input value={joinCode} maxLength={12} onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, ""))} placeholder="12-character code" /></label>
                 <label className="check-label"><input type="checkbox" checked={autoConnect} onChange={(e) => setAutoConnect(e.target.checked)} />Reconnect automatically</label>
+                <label className="check-label" title={launchAtLoginSupported ? "Open HCC Remote visibly when you sign in to this computer." : "Available in the installed Windows and macOS app."}><input type="checkbox" checked={launchAtLogin} disabled={!launchAtLoginSupported} onChange={(e) => updateLaunchAtLogin(e.target.checked)} />Launch at sign-in</label>
                 <button className="button primary" onClick={agentStatus === "connected" ? disconnectAgent : connectAgent}>{agentStatus === "connected" ? <Power size={15} /> : <Link2 size={15} />}{agentStatus === "connected" ? "Disconnect" : "Connect this PC"}</button>
               </div>
             )}
@@ -661,31 +684,35 @@ function App() {
 
           <section className="computer-section">
             <div className="section-heading">
-              <div><h2>Lab computers</h2><p>Monitor connected PCs and their network health.</p></div>
+              <div><h2>Lab computers</h2><p>Live status for every registered workstation.</p></div>
               <div className="table-actions">
                 <div className="search-box"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search computers" /></div>
                 <button className="button secondary small-button" onClick={() => setMode("slave")}><Plus size={15} />Add computer</button>
-                <button className="icon-button table-menu" aria-label="More options"><Ellipsis size={19} /></button>
               </div>
             </div>
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>COMPUTER</th><th>STATUS</th><th>LATENCY</th><th>LAST SEEN</th><th>NETWORK ADDRESS</th><th /></tr></thead>
-                <tbody>
-                  {filteredFleet.length ? filteredFleet.map((device) => (
-                    <tr key={device.id}>
-                      <td><div className="computer-cell"><div className={`computer-icon ${device.connected ? "online" : ""}`}><Monitor size={17} /></div><div><strong>{device.name}</strong><span>Windows / macOS device</span></div></div></td>
-                      <td><span className={`table-status ${device.connected ? "status-online" : "status-offline"}`}><i />{device.connected ? "Online" : "Offline"}</span></td>
-                      <td><span className="latency-cell"><Signal size={14} />{device.connected && device.latency !== null ? `${device.latency} ms` : "—"}</span></td>
-                      <td><span className="last-seen">{device.connected ? "Just now" : new Date(device.lastSeen).toLocaleTimeString()}</span></td>
-                      <td><span className="address-cell">{device.ip}</span></td>
-                      <td><button className="row-action" title="Request an approved screen share" disabled={!device.connected || !masterOnline} onClick={() => openViewer(device)}><Eye size={16} />View</button></td>
-                    </tr>
-                  )) : (
-                    <tr><td colSpan="6"><div className="empty-state"><div className="empty-illustration"><Computer size={24} /></div><strong>{search ? "No matching computers" : "No computers connected yet"}</strong><span>{search ? "Try a different search." : "Start the master, then connect a named lab PC using its pairing code."}</span>{!search && <button className="button secondary small-button" onClick={() => setMode("slave")}><Plus size={14} />Set up a PC</button>}</div></td></tr>
-                  )}
-                </tbody>
-              </table>
+            <div className="computer-grid">
+              {filteredFleet.length ? filteredFleet.map((device) => (
+                <article className={`device-card ${device.connected ? "connected" : ""}`} key={device.id}>
+                  <div className="device-card-top">
+                    <span className={`device-status ${device.connected ? "online" : ""}`}><i />{device.connected ? "Online" : "Offline"}</span>
+                    <span className="device-latency"><Signal size={13} />{device.connected && device.latency !== null ? `${device.latency} ms` : "—"}</span>
+                  </div>
+                  <div className={`device-screen ${device.connected ? "screen-online" : ""}`}>
+                    <Monitor size={38} strokeWidth={1.35} />
+                    <span>{device.connected ? "Ready for approved viewing" : "Workstation offline"}</span>
+                  </div>
+                  <div className="device-info">
+                    <div className={`device-icon ${device.connected ? "online" : ""}`}><Computer size={17} /></div>
+                    <div className="device-name"><strong>{device.name}</strong><span>{device.ip || "Local network"} · Windows / macOS</span></div>
+                  </div>
+                  <div className="device-card-bottom">
+                    <span>{device.connected ? "Connected now" : `Last seen ${new Date(device.lastSeen).toLocaleTimeString()}`}</span>
+                    <button className="row-action" title="Request an approved screen share" disabled={!device.connected || !masterOnline} onClick={() => openViewer(device)}><Eye size={15} />View screen</button>
+                  </div>
+                </article>
+              )) : (
+                <div className="empty-state"><div className="empty-illustration"><Computer size={24} /></div><strong>{search ? "No matching computers" : "No computers connected yet"}</strong><span>{search ? "Try a different search." : "Start the master, then connect a named lab PC using its pairing code."}</span>{!search && <button className="button secondary small-button" onClick={() => setMode("slave")}><Plus size={14} />Set up a PC</button>}</div>
+              )}
             </div>
             <div className="table-footer"><span>Showing <strong>{filteredFleet.length}</strong> of <strong>{fleet.length}</strong> computers</span><span className="updated-note"><Clock3 size={13} />Updates every 3 seconds</span></div>
           </section>

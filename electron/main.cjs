@@ -560,8 +560,8 @@ function makeWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 920,
-    minWidth: 1080,
-    minHeight: 700,
+    minWidth: 980,
+    minHeight: 680,
     backgroundColor: "#f5f7fb",
     title: "HCC Remote",
     webPreferences: {
@@ -588,6 +588,27 @@ ipcMain.handle("auth:sign-in", (_event, apiUrl) => {
 });
 ipcMain.handle("auth:status", (_event, apiUrl) => getMasterAuthStatus(apiUrl));
 ipcMain.handle("auth:sign-out", () => signOutMaster());
+ipcMain.handle("app:launch-at-login:get", () => {
+  const supported = app.isPackaged && ["win32", "darwin"].includes(process.platform);
+  return {
+    supported,
+    enabled: supported ? app.getLoginItemSettings().openAtLogin : false,
+  };
+});
+ipcMain.handle("app:launch-at-login:set", (_event, enabled) => {
+  if (typeof enabled !== "boolean") {
+    return { ok: false, error: "Launch-at-sign-in setting must be on or off." };
+  }
+  if (!app.isPackaged || !["win32", "darwin"].includes(process.platform)) {
+    return { ok: false, error: "Launch at sign-in is available in installed Windows and macOS apps." };
+  }
+  app.setLoginItemSettings({ openAtLogin: enabled, openAsHidden: false });
+  const actual = app.getLoginItemSettings().openAtLogin;
+  if (actual !== enabled) {
+    return { ok: false, error: "The operating system did not apply the launch-at-sign-in setting." };
+  }
+  return { ok: true, enabled: actual };
+});
 ipcMain.handle("master:start", (_event, options) => startMaster(options));
 ipcMain.handle("master:stop", () => stopMaster());
 ipcMain.handle("master:send", (_event, { deviceId, payload }) => {

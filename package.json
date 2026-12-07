@@ -1,6 +1,6 @@
 {
   "name": "hcc-remote",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A consent-first computer lab device dashboard",
   "main": "electron/main.cjs",
   "author": "HCC Remote",

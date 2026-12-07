@@ -26,4 +26,7 @@ contextBridge.exposeInMainWorld("hcc", {
   listCaptureSources: () => ipcRenderer.invoke("screen:list-sources"),
   selectCaptureSource: (sourceId) =>
     ipcRenderer.invoke("screen:select-source", sourceId),
+  getLaunchAtLogin: () => ipcRenderer.invoke("app:launch-at-login:get"),
+  setLaunchAtLogin: (enabled) =>
+    ipcRenderer.invoke("app:launch-at-login:set", enabled),
 });

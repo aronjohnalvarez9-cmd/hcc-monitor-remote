@@ -44,6 +44,7 @@ The Master PC needs internet access to sign in and validate its saved session at
 
 - Each lab PC must be configured with a name, the master address, and the 12-character pairing code. The code is used in a nonce-based HMAC challenge and is never sent as a network message. Pairing failures are rate-limited per source address.
 - The lab PC can reconnect automatically for status and latency after it has been configured. The master keeps a local inventory so disconnected PCs remain listed.
+- On the installed Windows or macOS app, **Launch at sign-in** is an explicit opt-in that opens HCC Remote visibly when a user signs in. With automatic reconnection enabled, the configured lab PC reconnects to the Master after launch.
 - Screen sharing never starts silently: the person at the lab PC must approve each request and choose a screen. They can stop sharing locally at any time.
 - This release is view-only. It does not send keyboard or mouse input. Screen sharing uses WebRTC's encrypted media transport and local-network ICE candidates.
 - Keep the master and lab PCs on a trusted local network; device names and status metadata use a plain WebSocket connection. Do not expose port `47821` to the public internet.
@@ -57,7 +58,7 @@ npm ci
 npm run dev
 ```
 
-On the Master PC, sign in with the authorized Google account, select **Start master**, and share the pairing code with the lab PCs. On each lab PC, choose **Set up this PC**, enter its name, the master LAN address (for example `192.168.1.10:47821`), and the pairing code, then connect. Leave automatic reconnection enabled to reconnect on later launches.
+On the Master PC, sign in with the authorized Google account, select **Start master**, and share the pairing code with the lab PCs. On each lab PC, choose **Set up this PC**, enter its name, the master LAN address (for example `192.168.1.10:47821`), and the pairing code, then connect. Leave automatic reconnection enabled to reconnect on later launches. In the installed app, enable **Launch at sign-in** if the lab PC should open HCC Remote when its user signs in.
 
 The master PC may need a firewall rule allowing inbound TCP on port `47821` for the private lab network.
 
